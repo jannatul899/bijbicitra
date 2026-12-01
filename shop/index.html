@@ -316,9 +316,7 @@
 <main class="wrap" id="shopMain">
   <section class="hero">
     <div class="slides" id="slides">
-      <div class="slide on">
-        <img src="https://www.bijbichitra.com/assets/hero-main.webp" alt="বীজ বিচিত্রা" onerror="this.onerror=null;this.src='https://www.bijbichitra.com/images/hero.webp'">
-        <div class="veil"></div>
+      <div class="slide on" style="background:radial-gradient(ellipse 60% 90% at 85% 10%,rgba(168,194,86,.28),transparent 55%),linear-gradient(115deg,#0C2417 20%,#185C3A 65%,#2E7D46)">
         <div class="htxt"><div class="kick">বীজ বিচিত্রা</div><h1>আপনার বাগানের জন্য<br>বাছাই করা সব বীজ</h1><p>প্রতিটি জাত আলাদা জিপার প্যাকেটে — ৪ প্যাকেট বা তার বেশি নিলেই ডেলিভারি একদম ফ্রি।</p><button class="cta" data-scrollshop>এখনই কিনুন</button></div>
       </div>
       <div class="slide" style="background:linear-gradient(120deg,#0C2417,#185C3A 60%,#2E7D46)">
@@ -645,7 +643,7 @@ function renderNavCats(){
   $$('#navCats [data-navcat]').forEach(a=>a.addEventListener('click',()=>{ setCategory(a.dataset.navcat); }));
 }
 function renderTiles(){
-  const all=[{name:'সব',img:'https://www.bijbichitra.com/assets/hero-main.webp'}].concat(
+  const all=[{name:'সব',img:''}].concat(
     categories().map(c=>{ const p=products.find(x=>x.category===c); return {name:c,img:p?p.image:''}; }));
   $('#catTiles').innerHTML = all.map(t=>{
     const n = t.name==='সব' ? products.length : products.filter(p=>p.category===t.name).length;
