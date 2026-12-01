@@ -304,7 +304,7 @@
   <header>
     <div class="header-in">
       <div class="logo" id="logoHome"><div class="bn">বীজ বিচিত্রা</div><div class="en">PREMIUM SEED HOUSE</div></div>
-      <div class="searchbar"><span>🔍</span><input id="searchInput" type="text" placeholder="বীজ খুঁজুন... যেমন: টমেটো, মরিচ"></div>
+      <div class="searchbar"><span>🔍</span><input id="searchInput" type="text" name="shop_search_q" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="বীজ খুঁজুন... যেমন: টমেটো, মরিচ"></div>
       <button class="orderbtn" id="cartBtn">🛒 অর্ডার <span class="badge" id="cartCount">০</span></button>
     </div>
   </header>
@@ -1010,6 +1010,7 @@ function routeFromHash(){
   showView('shop');
 }
 window.addEventListener('hashchange',routeFromHash);
+$('#searchInput').value=''; searchQ='';
 refreshAll();
 autoSlides();
 routeFromHash();
