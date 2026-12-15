@@ -182,6 +182,11 @@
 <b id="totalPrice">২৫০ টাকা</b>
 </div>
 <p class="bb-delivery-note">🚚 অর্ডার আজকে করলে ৩-৪ দিনের মধ্যে পেয়ে যাবেন</p>
+<!-- Anti-fake-order (2026-12-15): honeypot (humans never see/fill it) + Turnstile.
+     Replace 0x4AAAAAAGwfkjl_c8ewxKDI with the widget sitekey from Cloudflare
+     (Turnstile -> Add widget -> bijbichitra.com). Sitekey is public, safe here. -->
+<input type="text" id="bbHp" name="bb_hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;">
+<div id="bbTurnstile" style="display:flex;justify-content:center;margin:10px 0;"></div>
 <button class="submit-btn" type="submit">অর্ডার কনফার্ম করুন</button>
 <a class="guide-btn" href="https://drive.usercontent.google.com/download?id=1Qvl7nSIfqGN46nrtcD8aF-yOO2MP-4_0&amp;export=download" id="bbGuideLink">📖 ফ্রি গাইডবুক ডাউনলোড</a>
 <button id="audioToggleBtn" type="button" style="margin-top: 10px; width: 100%; background: #fff1f1; color: #dc2626; border: 1.5px solid #fca5a5; border-radius: 8px; padding: 9px 14px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s;"><span id="audioIcon">🔇</span> <span id="audioText">সাউন্ড বন্ধ করুন</span></button>
@@ -322,6 +327,62 @@ function applySite(data){state={...structuredClone(initial),...data};const brand
  document.documentElement.style.setProperty('--green-deep',state.primaryColor||'#0c7545');document.documentElement.style.setProperty('--amber',state.accentColor||'#ee7225');
  renderSeeds();renderPackages();renderReviews();initTracking();}
 
+// ===== Anti-fake-order gate (2026-12-15): Turnstile + honeypot + form age =====
+// The Worker verifies the Turnstile token server-side BEFORE sending Telegram;
+// a blocked order (403/429) aborts the whole submit — no Firestore, no Purchase.
+const BB_TURNSTILE_SITEKEY = '0x4AAAAAAGwfkjl_c8ewxKDI';
+const bbFormLoadedAt = Date.now();
+let bbTurnstileWidgetId = null;
+(function bbInitTurnstile(){
+  if (!BB_TURNSTILE_SITEKEY || BB_TURNSTILE_SITEKEY.indexOf('__') === 0) return;
+  const sc = document.createElement('script');
+  sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  sc.async = true; sc.defer = true;
+  sc.onload = function(){
+    try {
+      bbTurnstileWidgetId = window.turnstile.render('#bbTurnstile', {
+        sitekey: BB_TURNSTILE_SITEKEY,
+        appearance: 'interaction-only',
+        retry: 'auto'
+      });
+    } catch (e) { console.warn('Turnstile render failed:', e); }
+  };
+  document.head.appendChild(sc);
+})();
+function bbTurnstileToken(){
+  try {
+    if (window.turnstile && bbTurnstileWidgetId !== null) return window.turnstile.getResponse(bbTurnstileWidgetId) || '';
+  } catch (e) {}
+  return '';
+}
+function bbTurnstileReset(){
+  try { if (window.turnstile && bbTurnstileWidgetId !== null) window.turnstile.reset(bbTurnstileWidgetId); } catch (e) {}
+}
+
+
+// Device-lock popup (2026-12-15, owner request): repeat order within 7 days
+// from the same device shows this Bangla popup with customer-care WhatsApp.
+function bbShowDeviceLockPopup(){
+  var old = document.getElementById('bbLockOverlay');
+  if (old) old.remove();
+  var ov = document.createElement('div');
+  ov.id = 'bbLockOverlay';
+  ov.setAttribute('role','dialog');
+  ov.setAttribute('aria-modal','true');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:400;background:rgba(20,30,15,0.6);display:flex;align-items:center;justify-content:center;padding:20px;';
+  ov.innerHTML =
+    '<div style="background:#fff;border-radius:18px;max-width:380px;width:100%;padding:26px 22px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,0.3);font-family:inherit;">' +
+      '<div style="font-size:40px;line-height:1;margin-bottom:12px;">🌱</div>' +
+      '<p style="font-size:17px;font-weight:700;color:#1f5c2e;line-height:1.7;margin:0 0 8px;">আপনি ইতোমধ্যে একটি অর্ডার করেছেন।</p>' +
+      '<p style="font-size:15px;color:#3d4a3a;line-height:1.7;margin:0 0 18px;">অনুগ্রহ করে কাস্টমার কেয়ারের সাথে যোগাযোগ করুন।</p>' +
+      '<a href="https://wa.me/8801758494412?text=' + encodeURIComponent('আসসালামু আলাইকুম, আমি আগেই একটি অর্ডার করেছি। আবার অর্ডার করতে চাই।') + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#25d366;color:#fff;font-weight:700;font-size:16px;padding:13px;border-radius:11px;text-decoration:none;margin-bottom:10px;">💬 WhatsApp: 01758-494412</a>' +
+      '<button type="button" id="bbLockClose" style="width:100%;background:#eef7ea;color:#1f5c2e;border:1px solid #cfe0c6;font-weight:700;font-size:15px;padding:12px;border-radius:11px;cursor:pointer;font-family:inherit;">ঠিক আছে</button>' +
+    '</div>';
+  document.body.appendChild(ov);
+  document.getElementById('bbLockClose').addEventListener('click', function(){ ov.remove(); });
+  ov.addEventListener('click', function(e){ if (e.target === ov) ov.remove(); });
+}
+
 async function sendTelegramOrder(o){
   // Telegram delivery now goes through the bijbichitra-capi Worker
   // (/api/telegram/order). The bot token lives ONLY as a Worker secret —
@@ -337,15 +398,27 @@ async function sendTelegramOrder(o){
         address: o.address || '',
         packageName: o.packageName || (state.packages?.[o.packageIndex]?.name || ''),
         packagePrice: o.packagePrice || (state.packages?.[o.packageIndex]?.price || 0),
-        deliveryCharge: Number(state.deliveryCharge || 0)
+        deliveryCharge: Number(state.deliveryCharge || 0),
+        turnstileToken: bbTurnstileToken(),
+        hp: (document.getElementById('bbHp') || {}).value || '',
+        formAgeMs: Date.now() - bbFormLoadedAt
       })
     });
     const result = await response.json().catch(function(){ return {}; });
-    if (!response.ok || !result.ok) throw new Error(result.error || 'Telegram relay error');
-    return true;
+    if (!response.ok || !result.ok) {
+      const err = new Error(result.error || 'Telegram relay error');
+      // 403/429 = the anti-fake gate blocked this order: abort everything.
+      // Other failures (Telegram down) still save to Firestore as before.
+      err.blocked = (response.status === 403 || response.status === 429);
+      throw err;
+    }
+    return { ok: true, suspect: !!result.suspect };
   } catch(err){
     console.error('Telegram notification error:', err);
-    return false;
+    if (err && err.blocked) throw err;
+    return { ok: false, suspect: false };
+  } finally {
+    bbTurnstileReset();
   }
 }
 
@@ -504,14 +577,13 @@ orderForm?.addEventListener('submit', async function(e) {
     return;
   }
 
-  // একই মোবাইল/ব্রাউজার থেকে ২৪ ঘণ্টায় একটিমাত্র অর্ডার — নম্বর যাই দেওয়া হোক
+  // একই মোবাইল/ব্রাউজার থেকে ৭ দিনে একটিমাত্র অর্ডার — নম্বর যাই দেওয়া হোক
+  // (owner request 2026-12-15; repeat try shows Bangla popup + WhatsApp)
   try {
     var lastOrderTs = Number(localStorage.getItem('bb_last_order_device') || 0);
-    var lockWaitMs = 24 * 60 * 60 * 1000 - (Date.now() - lastOrderTs);
+    var lockWaitMs = 7 * 24 * 60 * 60 * 1000 - (Date.now() - lastOrderTs);
     if (lastOrderTs && lockWaitMs > 0) {
-      var lockHrs = Math.ceil(lockWaitMs / 3600000);
-      var lockHrsBn = String(lockHrs).replace(/[0-9]/g, function(d){ return '০১২৩৪৫৬৭৮৯'[Number(d)]; });
-      errorMessage('এই মোবাইল থেকে ইতিমধ্যে একটি অর্ডার করা হয়েছে। একই মোবাইল থেকে ২৪ ঘণ্টায় একবারের বেশি অর্ডার করা যাবে না — প্রায় ' + lockHrsBn + ' ঘণ্টা পর আবার অর্ডার করতে পারবেন।');
+      bbShowDeviceLockPopup();
       return;
     }
   } catch (lockErr) { console.warn('Order lock check failed:', lockErr); }
@@ -568,7 +640,22 @@ orderForm?.addEventListener('submit', async function(e) {
     // Telegram is attempted first and its result noted; a Telegram failure alone
     // no longer fails the order when Firestore saves it (Admin Panel flow, 2026-11-07).
     let telegramSent = false;
-    try { telegramSent = await sendTelegramOrder(Object.assign({ id: orderId }, data)); } catch (tgErr) { telegramSent = false; }
+    let suspectOrder = false;
+    try {
+      const tgResult = await sendTelegramOrder(Object.assign({ id: orderId }, data));
+      telegramSent = !!(tgResult && tgResult.ok);
+      suspectOrder = !!(tgResult && tgResult.suspect);
+    } catch (tgErr) {
+      if (tgErr && tgErr.blocked) {
+        // Anti-fake gate blocked it: no Firestore write, no Purchase event.
+        errorMessage('অর্ডারটি যাচাই করা যায়নি। একটু অপেক্ষা করে আবার চেষ্টা করুন, অথবা WhatsApp-এ অর্ডার করুন।');
+        formBusy = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = oldText;
+        return;
+      }
+      telegramSent = false;
+    }
 
     // 2. Save to Firestore for the Admin Panel (panel fields included).
     let firestoreSaved = false;
@@ -581,7 +668,7 @@ orderForm?.addEventListener('submit', async function(e) {
         await fsDb.collection('orders').add(Object.assign({}, data, {
           telegramOk: telegramSent,
           fraudChecked: false,
-          fraudNote: '',
+          fraudNote: suspectOrder ? 'সন্দেহজনক ঠিকানার ছাঁচ — কল করে যাচাই করুন' : '',
           entered: false,
           consignmentId: '',
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
