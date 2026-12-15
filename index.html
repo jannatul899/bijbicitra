@@ -333,6 +333,7 @@ function applySite(data){state={...structuredClone(initial),...data};const brand
 const BB_TURNSTILE_SITEKEY = '0x4AAAAAAGwfkjl_c8ewxKDI';
 const bbFormLoadedAt = Date.now();
 let bbTurnstileWidgetId = null;
+let bbTurnstileTokenValue = '';
 (function bbInitTurnstile(){
   if (!BB_TURNSTILE_SITEKEY || BB_TURNSTILE_SITEKEY.indexOf('__') === 0) return;
   const sc = document.createElement('script');
@@ -343,19 +344,24 @@ let bbTurnstileWidgetId = null;
       bbTurnstileWidgetId = window.turnstile.render('#bbTurnstile', {
         sitekey: BB_TURNSTILE_SITEKEY,
         appearance: 'interaction-only',
-        retry: 'auto'
+        retry: 'auto',
+        callback: function(token){ bbTurnstileTokenValue = token || ''; },
+        'expired-callback': function(){ bbTurnstileTokenValue = ''; },
+        'error-callback': function(){ bbTurnstileTokenValue = ''; }
       });
     } catch (e) { console.warn('Turnstile render failed:', e); }
   };
   document.head.appendChild(sc);
 })();
 function bbTurnstileToken(){
+  if (bbTurnstileTokenValue) return bbTurnstileTokenValue;
   try {
     if (window.turnstile && bbTurnstileWidgetId !== null) return window.turnstile.getResponse(bbTurnstileWidgetId) || '';
   } catch (e) {}
   return '';
 }
 function bbTurnstileReset(){
+  bbTurnstileTokenValue = '';
   try { if (window.turnstile && bbTurnstileWidgetId !== null) window.turnstile.reset(bbTurnstileWidgetId); } catch (e) {}
 }
 
@@ -580,7 +586,7 @@ orderForm?.addEventListener('submit', async function(e) {
   // একই মোবাইল/ব্রাউজার থেকে ৭ দিনে একটিমাত্র অর্ডার — নম্বর যাই দেওয়া হোক
   // (owner request 2026-12-15; repeat try shows Bangla popup + WhatsApp)
   try {
-    var lastOrderTs = Number(localStorage.getItem('bb_last_order_device') || 0);
+    var lastOrderTs = Number(localStorage.getItem('bb_last_order_device_v2') || 0);
     var lockWaitMs = 7 * 24 * 60 * 60 * 1000 - (Date.now() - lastOrderTs);
     if (lastOrderTs && lockWaitMs > 0) {
       bbShowDeviceLockPopup();
@@ -680,7 +686,7 @@ orderForm?.addEventListener('submit', async function(e) {
     }
     if (!telegramSent && !firestoreSaved) throw new Error('Order delivery failed on both Telegram and Firestore');
 
-    try { localStorage.setItem('bb_last_order_device', String(Date.now())); } catch (lockSetErr) { console.warn('Order lock save failed:', lockSetErr); }
+    try { localStorage.setItem('bb_last_order_device_v2', String(Date.now())); } catch (lockSetErr) { console.warn('Order lock save failed:', lockSetErr); }
 
     const sMsg = q('successMsg');
     if (sMsg) {
