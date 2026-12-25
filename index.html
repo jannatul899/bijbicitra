@@ -415,41 +415,73 @@ function bbShowDeviceLockPopup(){
   ov.addEventListener('click', function(e){ if (e.target === ov) ov.remove(); });
 }
 
-async function sendTelegramOrder(o){
+async function sendTelegramOrder(o, onRetry){
   // Telegram delivery now goes through the bijbichitra-capi Worker
   // (/api/telegram/order). The bot token lives ONLY as a Worker secret —
   // it must never appear in this page again.
+  // 2026-12-25 network auto-retry (owner approved): if the customer's net
+  // drops mid-submit (fetch throws / timeout / 5xx), resend the SAME order
+  // (same orderId in every attempt, so a duplicate is identifiable) up to
+  // 3 more times after 1.5s / 3s / 5s. Clear validation errors (400:
+  // bad phone/name/address) are NOT retried. Firestore save + Purchase
+  // run once, after this returns — retries never duplicate them.
+  const body = JSON.stringify({
+    orderId: o.id || o.orderId || '',
+    name: o.name || '',
+    phone: o.phone || '',
+    address: o.address || '',
+    packageName: o.packageName || (state.packages?.[o.packageIndex]?.name || ''),
+    packagePrice: o.packagePrice || (state.packages?.[o.packageIndex]?.price || 0),
+    deliveryCharge: Number(state.deliveryCharge || 0),
+    turnstileToken: bbPendingTurnstileToken || bbTurnstileToken(),
+    turnstileFailed: bbTurnstileFailedFlag,
+    hp: (document.getElementById('bbHp') || {}).value || '',
+    formAgeMs: Date.now() - bbFormLoadedAt
+  });
+  const retryDelays = [1500, 3000, 5000];
   try {
-    const response = await fetch('/api/telegram/order', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        orderId: o.id || o.orderId || '',
-        name: o.name || '',
-        phone: o.phone || '',
-        address: o.address || '',
-        packageName: o.packageName || (state.packages?.[o.packageIndex]?.name || ''),
-        packagePrice: o.packagePrice || (state.packages?.[o.packageIndex]?.price || 0),
-        deliveryCharge: Number(state.deliveryCharge || 0),
-        turnstileToken: bbPendingTurnstileToken || bbTurnstileToken(),
-        turnstileFailed: bbTurnstileFailedFlag,
-        hp: (document.getElementById('bbHp') || {}).value || '',
-        formAgeMs: Date.now() - bbFormLoadedAt
-      })
-    });
-    const result = await response.json().catch(function(){ return {}; });
-    if (!response.ok || !result.ok) {
-      // 2026-12-25 fix: a gate block (403/429) must NEVER lose a real order.
-      // Report it as suspect and let the submit continue to Firestore +
-      // Purchase; the owner verifies by phone before booking.
-      const blocked = (response.status === 403 || response.status === 429);
-      console.warn('Telegram relay not ok:', response.status, result.error || '');
-      return { ok: false, suspect: blocked, blocked: blocked };
+    for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+      let response = null;
+      let networkErr = null;
+      try {
+        const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 10000) : null;
+        try {
+          response = await fetch('/api/telegram/order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: body,
+            signal: ctrl ? ctrl.signal : undefined
+          });
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      } catch (fetchErr) {
+        networkErr = fetchErr;
+      }
+      if (response && response.status < 500) {
+        const result = await response.json().catch(function(){ return {}; });
+        if (!response.ok || !result.ok) {
+          // 2026-12-25 fix: a gate block (403/429) must NEVER lose a real order.
+          // Report it as suspect and let the submit continue to Firestore +
+          // Purchase; the owner verifies by phone before booking.
+          // 400 validation errors also return immediately — no retry.
+          const blocked = (response.status === 403 || response.status === 429);
+          console.warn('Telegram relay not ok:', response.status, result.error || '');
+          return { ok: false, suspect: blocked, blocked: blocked };
+        }
+        return { ok: true, suspect: !!result.suspect };
+      }
+      // Network failure / timeout / 5xx: retry the same order if attempts left.
+      if (attempt < retryDelays.length) {
+        console.warn('Order send failed (net), retrying:', networkErr ? String(networkErr) : ('HTTP ' + response.status));
+        if (typeof onRetry === 'function') { try { onRetry(attempt + 1); } catch (cbErr) {} }
+        await new Promise(function(res){ setTimeout(res, retryDelays[attempt]); });
+        continue;
+      }
+      console.error('Telegram notification error after retries:', networkErr || ('HTTP ' + (response && response.status)));
+      return { ok: false, suspect: false, blocked: false };
     }
-    return { ok: true, suspect: !!result.suspect };
-  } catch(err){
-    console.error('Telegram notification error:', err);
-    return { ok: false, suspect: false, blocked: false };
   } finally {
     bbTurnstileReset();
   }
@@ -677,7 +709,8 @@ orderForm?.addEventListener('submit', async function(e) {
     let telegramSent = false;
     let suspectOrder = !!bbTurnstileFailedFlag;
     try {
-      const tgResult = await sendTelegramOrder(Object.assign({ id: orderId }, data));
+      const tgResult = await sendTelegramOrder(Object.assign({ id: orderId }, data), function(){ submitBtn.textContent = 'নেট সমস্যা, আবার চেষ্টা হচ্ছে…'; });
+      submitBtn.textContent = 'অর্ডার জমা হচ্ছে…';
       telegramSent = !!(tgResult && tgResult.ok);
       suspectOrder = suspectOrder || !!(tgResult && (tgResult.suspect || tgResult.blocked));
     } catch (tgErr) {
