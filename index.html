@@ -190,7 +190,7 @@ footer a{color:var(--gold);font-weight:700;text-decoration:none}
     <div class="free-del"><span class="float-ico">🚚</span> সারা বাংলাদেশে ক্যাশ অন হোম ডেলিভারি একদম ফ্রি</div>
     <button type="button" class="cta-red" onclick="document.getElementById('order').scrollIntoView({behavior:'smooth'})"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg> অর্ডার করতে ক্লিক করুন</button>
     <div class="hero-frame" id="heroCarousel">
-      <div class="slide active"><img src="https://www.bijbichitra.com/assets/hero-main.webp" alt="২৫ প্রকার প্রিমিয়াম সবজির বীজের কম্বো প্যাক" fetchpriority="high"></div>
+      <div class="slide active"><img src="https://www.bijbichitra.com/assets/hero-50.webp" alt="পঞ্চাশ প্রকার শাকসবজির বীজ মাত্র ৩৫০ টাকা" fetchpriority="high"></div>
       <div class="slide"><img src="https://www.bijbichitra.com/assets/hero-banner-1.webp" alt="২৫ প্রকার সবজির কোলাজ" loading="lazy"></div>
       <div class="slide"><img src="https://www.bijbichitra.com/assets/hero-banner-2.webp" alt="সবজির ঝুড়ি" loading="lazy"></div>
       <div class="hero-dots" id="heroDots"></div>
@@ -305,7 +305,7 @@ footer a{color:var(--gold);font-weight:700;text-decoration:none}
       </div>
       <table class="inv-table">
         <tr><th>বিবরণ</th><th class="inv-num">দাম</th></tr>
-        <tr><td>২৫ প্রকার প্রিমিয়াম সবজির বীজ কম্বো<br><small id="invPackage">—</small></td><td class="inv-num" id="invPackagePrice">—</td></tr>
+        <tr><td>পঞ্চাশ প্রকার শাকসবজির বীজ<br><small id="invPackage">—</small></td><td class="inv-num" id="invPackagePrice">—</td></tr>
         <tr><td>ডেলিভারি চার্জ</td><td class="inv-num" id="invDelivery">—</td></tr>
         <tr class="inv-total-row"><td>সর্বমোট (ডেলিভারির সময় পরিশোধ)</td><td class="inv-num" id="invTotal">—</td></tr>
       </table>
@@ -486,7 +486,7 @@ function downloadInvoicePdf(){
       '<div>ঠিকানা: ' + escH(val('invAddress')) + '</div></div>' +
       '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
       '<tr><td style="color:#61755f;font-size:12.5px;border-bottom:1px solid #e3edde;padding:5px 2px">বিবরণ</td><td style="color:#61755f;font-size:12.5px;border-bottom:1px solid #e3edde;padding:5px 2px;text-align:right">দাম</td></tr>' +
-      '<tr><td style="padding:7px 2px;border-bottom:1px dashed #e7efe2">২৫ প্রকার বীজের কম্বো প্যাক<br><span style="color:#61755f;font-size:12.5px">' + escH(val('invPackage')) + '</span></td><td style="padding:7px 2px;border-bottom:1px dashed #e7efe2;text-align:right;font-weight:700;white-space:nowrap">' + escH(val('invPackagePrice')) + '</td></tr>' +
+      '<tr><td style="padding:7px 2px;border-bottom:1px dashed #e7efe2">পঞ্চাশ প্রকার শাকসবজির বীজ<br><span style="color:#61755f;font-size:12.5px">' + escH(val('invPackage')) + '</span></td><td style="padding:7px 2px;border-bottom:1px dashed #e7efe2;text-align:right;font-weight:700;white-space:nowrap">' + escH(val('invPackagePrice')) + '</td></tr>' +
       '<tr><td style="padding:7px 2px;border-bottom:1px dashed #e7efe2">ডেলিভারি চার্জ</td><td style="padding:7px 2px;border-bottom:1px dashed #e7efe2;text-align:right;font-weight:700;white-space:nowrap">' + escH(val('invDelivery')) + '</td></tr>' +
       '<tr><td style="padding:10px 2px 2px;font-weight:800;font-size:16px;color:#0c5a34">সর্বমোট (ডেলিভারির সময় পরিশোধ)</td><td style="padding:10px 2px 2px;text-align:right;font-weight:800;font-size:19px;color:#e06414;white-space:nowrap">' + escH(val('invTotal')) + '</td></tr></table>' +
       '<p style="font-size:13.5px;margin:10px 0 4px;line-height:1.6">💵 পেমেন্ট: পণ্য হাতে পেয়ে ক্যাশ পরিশোধ করুন।</p>' +
